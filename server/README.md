@@ -33,3 +33,10 @@ Before that we will learn something
 
 ## 2. Create streaming chat
 1. Why streaming?
+On the CPU, a full answer might take 10 to 20 seconds. With `stream: false` the user stares at a blank screen the whole time. With streaming, the first words appear within a moment and the rest flow in while they read. The total time is the same, but it feels much faster.
+
+2. What Ollama sends when `stream: true`?
+Instead of one big JSON reply, Ollama sends many small JSON objects, one per line, each carrying a token.
+
+3. The async generator:
+A normal function returns once. An async generator(`async *`) can hand out values one at a time with yield, whenever each is ready. The caller receives them with `for await`. It's perfect for tokens arrive over time.

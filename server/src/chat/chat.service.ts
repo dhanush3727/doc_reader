@@ -47,6 +47,10 @@ export class ChatService {
         throw new InternalServerErrorException('Ollama request failed');
       }
 
+      // To check the raw response that give ollama
+      // const raw = await res.text();
+      // console.log('raw', raw);
+
       return res;
     } catch {
       throw new ServiceUnavailableException('Ollama service is not available');
@@ -63,36 +67,59 @@ export class ChatService {
   }
 
   // This service used to get the answer with stream true
+  // Use the async generator: yields tokens one by one
   async *askStream(question: string): AsyncGenerator<string> {
+    // Ask ollama to stream
     const res = await this.callOllama(question, true);
 
     if (!res.body) {
       throw new InternalServerErrorException('Ollama returned no stream');
     }
 
+    // Tool to read the stream chunk by chunk
+    // The getReader() function gives the reader that helps to read.
     const reader = res.body.getReader();
+
+    // Converts raw bytes into text
+    // We get only bytes which are numbers from 0 to 255 network only carries this.
+    // So we use the TextDecoder for decode this.
     const decoder = new TextDecoder();
+
+    // Holds an unfinished line between chunks
     let buffer = '';
 
+    // Keep reading until the stream ends
     while (true) {
+      // Wait for the next chunk
       const { done, value } = await reader.read();
+      console.log('Value', value);
 
+      // Stream finished, leave the loop
       if (done) break;
 
+      // bytes to text, added to the buffer
       buffer += decoder.decode(value, { stream: true });
 
+      // Cut the buffer into lines
       const lines = buffer.split('\n');
+
+      // Keep the last (maybe unfinished) piece for next round
       buffer = lines.pop() ?? '';
 
+      // Each remaining line is complete
       for (const line of lines) {
+        // Skip empty lines
         if (!line.trim()) continue;
 
+        // Turn the line into an object
         const data = JSON.parse(line) as {
-          message?: { content: string };
-          done: boolean;
+          message?: { content: string }; // message may be missing on the last line
+          done: boolean; // True on Ollama's final line
         };
 
+        // Only continue if there is real text
         if (data.message?.content) {
+          // hand this token to the caller now
           yield data.message.content;
         }
       }
