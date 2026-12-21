@@ -92,33 +92,34 @@ export class ChatService {
     while (true) {
       // Wait for the next chunk
       const { done, value } = await reader.read();
-      console.log('Value', value);
 
       // Stream finished, leave the loop
       if (done) break;
 
       // bytes to text, added to the buffer
+      // With stream, the decoder says "this isn't the final chunk, so I will keep the incomplete bytes and wait for the rest."
       buffer += decoder.decode(value, { stream: true });
 
       // Cut the buffer into lines
       const lines = buffer.split('\n');
 
-      // Keep the last (maybe unfinished) piece for next round
+      // remove the last piece of the array and keep it as the new buffer
       buffer = lines.pop() ?? '';
 
       // Each remaining line is complete
       for (const line of lines) {
-        // Skip empty lines
+        // Skip empty lines - An empty string is falsy in JavaScript, so !'' is true
+        // Ex: if line is '' or '  \n'. So we skip this
         if (!line.trim()) continue;
 
         // Turn the line into an object
         const data = JSON.parse(line) as {
-          message?: { content: string }; // message may be missing on the last line
+          message: { content: string };
           done: boolean; // True on Ollama's final line
         };
 
         // Only continue if there is real text
-        if (data.message?.content) {
+        if (data.message.content) {
           // hand this token to the caller now
           yield data.message.content;
         }
